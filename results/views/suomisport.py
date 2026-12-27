@@ -13,7 +13,7 @@ from rest_framework.permissions import BasePermission
 from rest_framework.response import Response
 from rest_framework.throttling import UserRateThrottle
 
-from results.connectors.suomisport import Suomisport
+from results.connectors.suomisport import Suomisport, SuomisportResponseError
 from results.models.athletes import Athlete
 
 logger = logging.getLogger(__name__)
@@ -68,7 +68,8 @@ def _organization(athlete):
 def _registration(registration, athletes):
     """
     Return only the fields a scoring program needs. Contact details, addresses, social security numbers,
-    guardians and exact birth dates from Suomisport are never passed on.
+    guardians and dependants from Suomisport are never passed on. The birth date is passed on so that the
+    organiser can check the category a participant chose.
     """
     user = registration.get("user") or {}
     sport_id = str(user.get("sportId") or "")
@@ -84,6 +85,7 @@ def _registration(registration, athletes):
         "first_name": Suomisport._display_first_name(user),
         "last_name": Suomisport._capitalize_name(user.get("lastName") or ""),
         "gender": Suomisport._parse_gender(user.get("gender")),
+        "birth_date": user.get("birthDate") or None,
         "birth_year": _birth_year(user),
         "sport_parameters": [
             {"sport": parameter.get("sportName"), "name": parameter.get("name"), "value": parameter.get("value")}
@@ -169,12 +171,30 @@ def suomisport_event_registrations(request, event_uuid):
         except requests.RequestException as error:
             logger.warning("Suomisport registration fetch failed for event %s: %s", event_uuid, error)
             response = getattr(error, "response", None)
+            if response is not None and response.status_code == 404:
+                # get_event turns an unknown event into None, so a 404 here comes from the registrations call.
+                logger.error(
+                    "Suomisport registrations path not found, check SUOMISPORT['EVENT_REGISTRATIONS_PATH']: %s",
+                    error,
+                )
+                return Response(
+                    {
+                        "detail": "Kiti could not find Suomisport's registrations interface. Kiti's settings need checking."
+                    },
+                    status=status.HTTP_502_BAD_GATEWAY,
+                )
             if response is not None and response.status_code in (401, 403):
                 return Response(
                     {"detail": "Suomisport denied access to the event registrations."},
                     status=status.HTTP_502_BAD_GATEWAY,
                 )
             return Response({"detail": "Suomisport is not available."}, status=status.HTTP_502_BAD_GATEWAY)
+        except SuomisportResponseError as error:
+            logger.error("Unexpected Suomisport answer for event %s: %s", event_uuid, error)
+            return Response(
+                {"detail": "Suomisport gave an unexpected answer. Registrations were not returned."},
+                status=status.HTTP_502_BAD_GATEWAY,
+            )
         except OAuth2Error as error:
             logger.warning("Suomisport connection failed for event %s: %s", event_uuid, error)
             return Response({"detail": "Suomisport is not available."}, status=status.HTTP_502_BAD_GATEWAY)

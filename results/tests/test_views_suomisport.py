@@ -8,6 +8,7 @@ from django.urls import reverse
 from rest_framework import status
 from rest_framework.authtoken.models import Token
 
+from results.connectors.suomisport import SuomisportResponseError
 from results.middleware import current_user
 from results.tests.factories.athletes import AthleteFactory
 from results.tests.factories.organizations import OrganizationFactory
@@ -128,6 +129,7 @@ class SuomisportRegistrationsTestCase(TestCase):
         self.assertEqual(first["first_name"], "Matti")
         self.assertEqual(first["last_name"], "Meikäläinen")
         self.assertEqual(first["gender"], "M")
+        self.assertEqual(first["birth_date"], "1970-03-01")
         self.assertEqual(first["birth_year"], 1970)
         self.assertEqual(first["payment_status"], "PAID")
         self.assertEqual(first["registration_info"], "Vasenkätinen")
@@ -136,6 +138,7 @@ class SuomisportRegistrationsTestCase(TestCase):
         self.assertEqual(first["organization"]["abbreviation"], "AS")
         self.assertEqual(second["first_name"], "Maju")
         self.assertEqual(second["active_discount_type"], "CODE")
+        self.assertIsNone(second["birth_date"])
         self.assertIsNone(second["birth_year"])
         self.assertIsNone(second["organization"])
 
@@ -143,7 +146,7 @@ class SuomisportRegistrationsTestCase(TestCase):
     def test_personal_data_is_not_passed_on(self, mock_connector):
         mock_connector.return_value = connector_mock()
         content = self._get(self.token).content.decode()
-        for value in ("matti@example.org", "+358401234567", "Katu 1", "010370-123A", "1970-03-01", "Guard"):
+        for value in ("matti@example.org", "+358401234567", "Katu 1", "010370-123A", "Guard"):
             self.assertNotIn(value, content)
 
     @patch("results.views.suomisport.get_connector")
@@ -165,6 +168,25 @@ class SuomisportRegistrationsTestCase(TestCase):
         mock_connector.return_value = connector_mock(error=requests.HTTPError(response=error_response))
         response = self._get(self.token)
         self.assertEqual(response.status_code, status.HTTP_502_BAD_GATEWAY)
+        self.assertIsNone(cache.get("suomisport_registrations_%s" % EVENT_UUID))
+
+    @patch("results.views.suomisport.get_connector")
+    def test_registrations_path_not_found(self, mock_connector):
+        error_response = MagicMock(status_code=404)
+        mock_connector.return_value = connector_mock(error=requests.HTTPError(response=error_response))
+        with self.assertLogs("results.views.suomisport", level="ERROR"):
+            response = self._get(self.token)
+        self.assertEqual(response.status_code, status.HTTP_502_BAD_GATEWAY)
+        self.assertIn("settings", response.json()["detail"])
+        self.assertIsNone(cache.get("suomisport_registrations_%s" % EVENT_UUID))
+
+    @patch("results.views.suomisport.get_connector")
+    def test_unexpected_answer_is_not_an_empty_list(self, mock_connector):
+        mock_connector.return_value = connector_mock(error=SuomisportResponseError("no content"))
+        with self.assertLogs("results.views.suomisport", level="ERROR"):
+            response = self._get(self.token)
+        self.assertEqual(response.status_code, status.HTTP_502_BAD_GATEWAY)
+        self.assertNotIn("registrations", response.json())
         self.assertIsNone(cache.get("suomisport_registrations_%s" % EVENT_UUID))
 
     @patch("results.views.suomisport.get_connector")

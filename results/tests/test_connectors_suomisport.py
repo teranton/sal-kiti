@@ -4,7 +4,7 @@ from unittest.mock import patch
 from django.contrib.auth.models import User
 from django.test import TestCase
 
-from results.connectors.suomisport import Suomisport
+from results.connectors.suomisport import Suomisport, SuomisportResponseError
 from results.models.athletes import Athlete
 from results.tests.factories.athletes import AthleteFactory
 from results.tests.factories.categories import SportFactory
@@ -213,6 +213,10 @@ class EventResponse(object):
     def json(self):
         if self.url.startswith("event/uuid/"):
             return {"id": 4321, "uuid": "abc", "name": "Event"}
+        if self.url.startswith("event/99/registered-users"):
+            return {"message": "something else"}
+        if self.url.startswith("event/98/registered-users"):
+            return {"content": [], "pageable": {"page": 0, "size": 1000, "total": 0}}
         if self.url.startswith("event/4321/registered-users"):
             return {
                 "content": [{"id": 1, "user": {"sportId": 123456789}}],
@@ -240,3 +244,10 @@ class SuomisportEventCase(TestCase):
     def test_get_event_registrations(self):
         result = EventSuomiSport().get_event_registrations(4321)
         self.assertEqual(result[0]["user"]["sportId"], 123456789)
+
+    def test_unexpected_registrations_answer_raises(self):
+        with self.assertRaises(SuomisportResponseError):
+            EventSuomiSport().get_event_registrations(99)
+
+    def test_empty_registrations_list(self):
+        self.assertEqual(EventSuomiSport().get_event_registrations(98), [])

@@ -15,6 +15,10 @@ from results.models.sports import Sport
 logger = logging.getLogger(__name__)
 
 
+class SuomisportResponseError(Exception):
+    """Suomisport answered with something other than the expected page of content."""
+
+
 class Suomisport:
     """
     Connector for updating athlete and licence information from Suomisport
@@ -46,7 +50,8 @@ class Suomisport:
 
         :param path: path to resource, i.e. 'licence/'
         :param ts: fetch only results updates since ts
-        :param raise_errors: raise requests.HTTPError on an error response instead of returning partial content
+        :param raise_errors: raise requests.HTTPError on an error response and SuomisportResponseError on an
+            unexpected answer, instead of returning partial or empty content
         :type path: str
         :type ts: datetime
         :type raise_errors: bool
@@ -63,6 +68,8 @@ class Suomisport:
             if raise_errors:
                 response.raise_for_status()
             result = response.json()
+            if raise_errors and (not isinstance(result, dict) or not isinstance(result.get("content"), list)):
+                raise SuomisportResponseError("Unexpected answer from Suomisport for %s (page %d)" % (path, page))
             if not result or "content" not in result:
                 break
             content += result["content"]
