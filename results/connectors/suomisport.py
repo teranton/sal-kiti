@@ -186,7 +186,7 @@ class Suomisport:
         :return: registrations
         :rtype: list
         """
-        path = settings.SUOMISPORT.get("EVENT_REGISTRATIONS_PATH", "event/{event_id}/registered-users")
+        path = settings.SUOMISPORT.get("EVENT_REGISTRATIONS_PATH", "event/registered-event-users/{event_id}")
         return self._fetch_from_api(path.format(event_id=event_id), raise_errors=True)
 
     def get_licences(self, licence_period_id, licence_type_id, ts=None):

@@ -109,7 +109,7 @@ SUOMISPORT = {
     "FETCH_SIZE": 1000,
     "TIMEOUT": 30,
     # Event registrations for scoring programs (api/suomisport/events/<uuid>/registrations/)
-    "EVENT_REGISTRATIONS_PATH": "event/{event_id}/registered-users",
+    "EVENT_REGISTRATIONS_PATH": "event/registered-event-users/{event_id}",
     "REGISTRATIONS_GROUP": "suomisport_registrations",
     "REGISTRATIONS_CACHE_SECONDS": 120,
     "REGISTRATIONS_THROTTLE_RATE": "30/min",

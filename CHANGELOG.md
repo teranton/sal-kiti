@@ -6,7 +6,6 @@
 
 ### Updating notes
 - Create group `suomisport_registrations` and a user with an API token for each scoring program
-- Check `SUOMISPORT["EVENT_REGISTRATIONS_PATH"]` against the Suomisport API documentation
 
 ## 1.7.1 - 2026-06-06
 - Fixed uv.lock version

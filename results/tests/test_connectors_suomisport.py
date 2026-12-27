@@ -213,11 +213,11 @@ class EventResponse(object):
     def json(self):
         if self.url.startswith("event/uuid/"):
             return {"id": 4321, "uuid": "abc", "name": "Event"}
-        if self.url.startswith("event/99/registered-users"):
+        if self.url.startswith("event/registered-event-users/99"):
             return {"message": "something else"}
-        if self.url.startswith("event/98/registered-users"):
+        if self.url.startswith("event/registered-event-users/98"):
             return {"content": [], "pageable": {"page": 0, "size": 1000, "total": 0}}
-        if self.url.startswith("event/4321/registered-users"):
+        if self.url.startswith("event/registered-event-users/4321"):
             return {
                 "content": [{"id": 1, "user": {"sportId": 123456789}}],
                 "pageable": {"page": 0, "size": 1000, "total": 1},
