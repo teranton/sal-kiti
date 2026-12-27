@@ -178,9 +178,7 @@ def suomisport_event_registrations(request, event_uuid):
                     error,
                 )
                 return Response(
-                    {
-                        "detail": "Kiti could not find Suomisport's registrations interface. Kiti's settings need checking."
-                    },
+                    {"detail": "Suomisport's registrations interface was not found. Check Kiti's settings."},
                     status=status.HTTP_502_BAD_GATEWAY,
                 )
             if response is not None and response.status_code in (401, 403):
